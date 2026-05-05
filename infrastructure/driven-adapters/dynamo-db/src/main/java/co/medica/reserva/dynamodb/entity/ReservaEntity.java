@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import software.amazon.awssdk.enhanced.dynamodb.extensions.annotations.DynamoDbVersionAttribute;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.*;
 
 @Data
@@ -13,46 +14,58 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.*;
 @DynamoDbBean
 public class ReservaEntity {
 
-    private String pk; // MEDICO#ID, PACIENTE#ID
-    private String sk; // METADATA, SLOT#FECHA, RESERVA#FECHA
-
-    // Campo de control para saber qué tipo de registro es
-    private String type; // MEDICO, SLOT, RESERVA, PACIENTE
+    private String pk;
+    private String sk;
+    private String type;
 
     // --- SECCIÓN: METADATA / INFO GENERAL ---
-    private String description;
-    private String creationDate; // Recomendado String ISO-8601 para DynamoDB
-    private String status;       // DISPONIBLE, OCUPADO, CANCELADA, COMPLETADA
+    private String status;
+    private String creationDate;
+    private String notes;
+
+    // Control de concurrencia (FUNDAMENTAL para HU-001)
+    private Long version;
 
     // --- SECCIÓN: PACIENTE ---
     private String patientId;
     private String patientName;
     private String patientEmail;
 
-    // --- SECCIÓN: MÉDICO ---
+    // --- SECCIÓN: MÉDICO & SEDE ---
     private String doctorId;
     private String doctorName;
     private String doctorEmail;
-    private String specialty;
+    private String specialty; // GSI PK
+    private String location;  // Sede (Neiva Centro, etc)
 
     // --- SECCIÓN: CITA / SLOT ---
-    private String appointmentDate; // Fecha y hora específica
-    private String notes;            // Motivo de consulta o notas médicas
+    private String appointmentDate;
+    private String startTime;
+    private String endTime;
 
     @DynamoDbPartitionKey
     @DynamoDbAttribute("PK")
-    public String getPk() {
-        return pk;
-    }
+    public String getPk() { return pk; }
 
     @DynamoDbSortKey
     @DynamoDbAttribute("SK")
-    public String getSk() {
-        return sk;
-    }
+    public String getSk() { return sk; }
 
     @DynamoDbAttribute("Type")
-    public String getType() {
-        return type;
-    }
+    public String getType() { return type; }
+
+    // Permite que Dynamo maneje la concurrencia automáticamente
+    @DynamoDbVersionAttribute
+    @DynamoDbAttribute("version")
+    public Long getVersion() { return version; }
+
+    // GSI para buscar médicos por especialidad
+    @DynamoDbSecondaryPartitionKey(indexNames = "Specialty-Index")
+    @DynamoDbAttribute("specialty")
+    public String getSpecialty() { return specialty; }
+
+    // GSI para buscar por Sede
+    @DynamoDbSecondaryPartitionKey(indexNames = "Location-Index")
+    @DynamoDbAttribute("location")
+    public String getLocation() { return location; }
 }

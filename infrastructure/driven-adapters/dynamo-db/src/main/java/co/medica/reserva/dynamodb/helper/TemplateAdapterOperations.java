@@ -3,14 +3,8 @@ package co.medica.reserva.dynamodb.helper;
 import org.reactivecommons.utils.ObjectMapper;
 import reactor.core.publisher.Mono;
 import software.amazon.awssdk.core.async.SdkPublisher;
-import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncIndex;
-import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
-import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
-import software.amazon.awssdk.enhanced.dynamodb.Key;
-import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
-import software.amazon.awssdk.enhanced.dynamodb.model.Page;
-import software.amazon.awssdk.enhanced.dynamodb.model.PagePublisher;
-import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.*;
+import software.amazon.awssdk.enhanced.dynamodb.model.*;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 import java.lang.reflect.ParameterizedType;
@@ -47,6 +41,10 @@ public abstract class TemplateAdapterOperations<E, K, V> {
                         .partitionValue(AttributeValue.builder().s((String) id).build())
                         .build()))
                 .map(this::toModel);
+    }
+
+    public Mono<E> getByKey(K key) {
+
     }
 
     public Mono<E> delete(E model) {
@@ -92,5 +90,18 @@ public abstract class TemplateAdapterOperations<E, K, V> {
 
     protected E toModel(V data) {
         return data != null ? toEntityFn.apply(data) : null;
+    }
+
+    protected Mono<E> updateItem(E model, Expression conditionRxpression) {
+        V entity = toEntity(model);
+
+        UpdateItemEnhancedRequest<V> request = UpdateItemEnhancedRequest.builder(dataClass)
+                .item(entity)
+                .ignoreNullsMode(IgnoreNullsMode.SCALAR_ONLY)
+                .conditionExpression(conditionRxpression)
+                .build();
+
+        return Mono.fromFuture(table.updateItem(request))
+                .map(this::toModel);
     }
 }
